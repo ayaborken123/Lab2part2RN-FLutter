@@ -1,40 +1,41 @@
-// src/components/AddNoteModal.js
 import React, { useState } from "react";
 import {
   Modal,
   View,
   TextInput,
-  Button,
   StyleSheet,
   Text,
   TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { createNote } from "../services/note-service";
 
-const AddNoteModal = ({ visible, onClose, onNoteAdded }) => {
+const AddNoteModal = ({ visible, onClose, onNoteAdded, userId }) => {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Reset form state
   const resetForm = () => {
     setTitle("");
     setContent("");
     setError(null);
   };
 
-  // Close modal and reset form
   const handleClose = () => {
     resetForm();
     onClose();
   };
 
-  // Save the new note
   const handleSave = async () => {
-    // Basic form validation
     if (!title.trim() || !content.trim()) {
-      setError("Please fill in both title and content");
+      setError("Veuillez remplir tous les champs");
+      return;
+    }
+
+    if (!userId) {
+      setError("Utilisateur non connecté");
       return;
     }
 
@@ -42,27 +43,22 @@ const AddNoteModal = ({ visible, onClose, onNoteAdded }) => {
       setLoading(true);
       setError(null);
 
-      // Prepare note data
       const noteData = {
         title: title.trim(),
         content: content.trim(),
-        userId: "current-user-id", // We'll replace this with actual user ID later
+        userId: userId, // Associer la note à l'utilisateur
       };
 
-      // Call create note service
       const newNote = await createNote(noteData);
-
-      // Reset form and close modal
       resetForm();
       onClose();
 
-      // Notify parent component about the new note
       if (onNoteAdded) {
         onNoteAdded(newNote);
       }
     } catch (err) {
-      console.error("Error creating note:", err);
-      setError("Failed to save note. Please try again.");
+      console.error("Erreur:", err);
+      setError("Impossible de sauvegarder la note");
     } finally {
       setLoading(false);
     }
@@ -75,26 +71,31 @@ const AddNoteModal = ({ visible, onClose, onNoteAdded }) => {
       transparent={true}
       onRequestClose={handleClose}
     >
-      <View style={styles.centeredView}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.centeredView}
+      >
         <View style={styles.modalView}>
-          <Text style={styles.modalTitle}>Add New Note</Text>
+          <Text style={styles.modalTitle}>Nouvelle Note</Text>
 
           {error && <Text style={styles.errorText}>{error}</Text>}
 
           <TextInput
             style={styles.input}
-            placeholder="Title"
+            placeholder="Titre"
             value={title}
             onChangeText={setTitle}
+            editable={!loading}
           />
 
           <TextInput
             style={[styles.input, styles.contentInput]}
-            placeholder="Content"
+            placeholder="Contenu"
             value={content}
             onChangeText={setContent}
             multiline={true}
             textAlignVertical="top"
+            editable={!loading}
           />
 
           <View style={styles.buttonContainer}>
@@ -103,7 +104,7 @@ const AddNoteModal = ({ visible, onClose, onNoteAdded }) => {
               onPress={handleClose}
               disabled={loading}
             >
-              <Text style={styles.buttonText}>Cancel</Text>
+              <Text style={styles.buttonText}>Annuler</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -111,13 +112,13 @@ const AddNoteModal = ({ visible, onClose, onNoteAdded }) => {
               onPress={handleSave}
               disabled={loading}
             >
-              <Text style={styles.buttonText}>
-                {loading ? "Saving..." : "Save Note"}
+              <Text style={[styles.buttonText, styles.saveButtonText]}>
+                {loading ? "..." : "Enregistrer"}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -132,29 +133,28 @@ const styles = StyleSheet.create({
   modalView: {
     width: "90%",
     backgroundColor: "white",
-    borderRadius: 10,
-    padding: 20,
+    borderRadius: 12,
+    padding: 24,
     shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
-    shadowRadius: 4,
+    shadowRadius: 8,
     elevation: 5,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "bold",
-    marginBottom: 16,
+    marginBottom: 20,
     textAlign: "center",
+    color: "#333",
   },
   input: {
     borderWidth: 1,
     borderColor: "#ddd",
-    borderRadius: 5,
-    padding: 10,
-    marginBottom: 15,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+    fontSize: 16,
   },
   contentInput: {
     height: 150,
@@ -162,27 +162,31 @@ const styles = StyleSheet.create({
   buttonContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
+    marginTop: 8,
   },
   button: {
-    borderRadius: 5,
-    padding: 10,
-    elevation: 2,
+    borderRadius: 8,
+    padding: 14,
     minWidth: "45%",
     alignItems: "center",
   },
   cancelButton: {
-    backgroundColor: "#ccc",
+    backgroundColor: "#f5f5f5",
   },
   saveButton: {
     backgroundColor: "#2196F3",
   },
   buttonText: {
+    fontWeight: "600",
+    fontSize: 16,
+    color: "#666",
+  },
+  saveButtonText: {
     color: "white",
-    fontWeight: "bold",
   },
   errorText: {
-    color: "red",
-    marginBottom: 10,
+    color: "#f44336",
+    marginBottom: 12,
     textAlign: "center",
   },
 });
