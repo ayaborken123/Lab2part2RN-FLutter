@@ -1,108 +1,76 @@
 // lib/services/note_service.dart
 import 'package:appwrite/appwrite.dart';
 import 'package:appwrite/models.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'appwrite_config.dart';
 
 class NoteService {
-  final Client _client = getClient();
-  late final Databases _databases;
+  final Databases _databases = Databases(AppwriteConfig.client);
 
-  NoteService() {
-    _databases = Databases(_client);
-  }
-
-  // Get all notes, potentially filtered by userId
-  Future<List<Document>> getNotes({String? userId}) async {
+  // Get notes filtered by userId
+  Future<List<Document>> getNotes({required String userId}) async {
     try {
-      // Create query list - initially empty
-      List<String> queries = [];
-
-      // If userId is provided, add a filter
-      if (userId != null) {
-        queries.add(Query.equal('userId', userId));
-      }
-
-      // Add sorting by createdAt descending
-      queries.add(Query.orderDesc('createdAt'));
-
-      // Fetch documents from the database
       final response = await _databases.listDocuments(
-        databaseId: dotenv.env['APPWRITE_DATABASE_ID']!,
-        collectionId: dotenv.env['APPWRITE_COLLECTION_ID']!,
-        queries: queries,
+        databaseId: AppwriteConfig.databaseId,
+        collectionId: AppwriteConfig.collectionId,
+        queries: [Query.equal('userId', userId)],
       );
-
       return response.documents;
     } catch (e) {
-      print('Error getting notes: $e');
-      throw e;
+      rethrow;
     }
   }
 
-  // Create a new note
-  Future<Document> createNote(Map<String, dynamic> data) async {
+  // Create note (no named read/write parameters here)
+  Future<Document> createNote({
+    required Map<String, dynamic> data,
+    required String userId,
+  }) async {
     try {
-      // Add timestamps to the note data
-      final noteData = {
-        ...data,
-        'createdAt': DateTime.now().toIso8601String(),
-        'updatedAt': DateTime.now().toIso8601String(),
-      };
-
-      // Create a document in the database
-      final response = await _databases.createDocument(
-        databaseId: dotenv.env['APPWRITE_DATABASE_ID']!,
-        collectionId: dotenv.env['APPWRITE_COLLECTION_ID']!,
-        documentId: ID.unique(), // Generate a unique ID
-        data: noteData,
+      final doc = await _databases.createDocument(
+        databaseId: AppwriteConfig.databaseId,
+        collectionId: AppwriteConfig.collectionId,
+        documentId: ID.unique(),
+        data: {
+          ...data,
+          'createdAt': DateTime.now().toIso8601String(),
+          'updatedAt': DateTime.now().toIso8601String(),
+          'userId': userId,
+        },
       );
-
-      return response;
+      return doc;
     } catch (e) {
-      print('Error creating note: $e');
-      throw e;
+      rethrow;
     }
   }
 
-  // Delete a note by ID
-  Future<bool> deleteNote(String noteId) async {
-    try {
-      // Delete the document with the specified ID
-      await _databases.deleteDocument(
-        databaseId: dotenv.env['APPWRITE_DATABASE_ID']!,
-        collectionId: dotenv.env['APPWRITE_COLLECTION_ID']!,
-        documentId: noteId,
-      );
-
-      return true;
-    } catch (e) {
-      print('Error deleting note: $e');
-      throw e;
-    }
-  }
-
-  // Update an existing note
+  // Update note
   Future<Document> updateNote(String noteId, Map<String, dynamic> data) async {
     try {
-      // Add updated timestamp
-      final noteData = {
-        ...data,
-        'updatedAt': DateTime.now().toIso8601String(),
-      };
-
-      // Update the document in the database
-      final response = await _databases.updateDocument(
-        databaseId: dotenv.env['APPWRITE_DATABASE_ID']!,
-        collectionId: dotenv.env['APPWRITE_COLLECTION_ID']!,
+      final updated = await _databases.updateDocument(
+        databaseId: AppwriteConfig.databaseId,
+        collectionId: AppwriteConfig.collectionId,
         documentId: noteId,
-        data: noteData,
+        data: {
+          ...data,
+          'updatedAt': DateTime.now().toIso8601String(),
+        },
       );
-
-      return response;
+      return updated;
     } catch (e) {
-      print('Error updating note: $e');
-      throw e;
+      rethrow;
+    }
+  }
+
+  // Delete note
+  Future<void> deleteNote(String noteId) async {
+    try {
+      await _databases.deleteDocument(
+        databaseId: AppwriteConfig.databaseId,
+        collectionId: AppwriteConfig.collectionId,
+        documentId: noteId,
+      );
+    } catch (e) {
+      rethrow;
     }
   }
 }

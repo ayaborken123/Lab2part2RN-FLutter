@@ -1,181 +1,68 @@
-// lib/widgets/edit_note_modal.dart
 import 'package:flutter/material.dart';
 import 'package:appwrite/models.dart';
 import '../services/note_service.dart';
 
 class EditNoteModal extends StatefulWidget {
   final Document note;
-  final Function(Document) onNoteUpdated;
-
-  const EditNoteModal({
-    Key? key,
-    required this.note,
-    required this.onNoteUpdated,
-  }) : super(key: key);
+  final Function(Document) onUpdated;
+  final String userId;
+  const EditNoteModal({super.key, required this.note, required this.onUpdated, required this.userId});
 
   @override
-  _EditNoteModalState createState() => _EditNoteModalState();
+  State<EditNoteModal> createState() => _EditNoteModalState();
 }
 
 class _EditNoteModalState extends State<EditNoteModal> {
-  late TextEditingController _titleController;
-  late TextEditingController _contentController;
-  final _noteService = NoteService();
-  bool _isLoading = false;
-  String? _error;
+  late TextEditingController _title;
+  late TextEditingController _content;
+  final NoteService _service = NoteService();
+  bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    // Initialize text controllers with note data
-    _titleController = TextEditingController(text: widget.note.data['title']);
-    _contentController = TextEditingController(text: widget.note.data['content']);
+    _title = TextEditingController(text: widget.note.data['title'] ?? '');
+    _content = TextEditingController(text: widget.note.data['content'] ?? '');
   }
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _contentController.dispose();
+    _title.dispose();
+    _content.dispose();
     super.dispose();
   }
 
-  // Reset form error state
-  void _resetForm() {
-    setState(() {
-      _error = null;
-    });
-  }
-
-  // Save the updated note
-  Future<void> _handleSave() async {
-    // Basic form validation
-    final title = _titleController.text.trim();
-    final content = _contentController.text.trim();
-
-    if (title.isEmpty || content.isEmpty) {
-      setState(() {
-        _error = 'Please fill in both title and content';
-      });
-      return;
-    }
-
+  Future<void> _save() async {
+    if (_title.text.trim().isEmpty || _content.text.trim().isEmpty) return;
+    setState(() { _loading = true; });
     try {
-      setState(() {
-        _isLoading = true;
-        _error = null;
-      });
-
-      // Prepare update data
-      final updateData = {
-        'title': title,
-        'content': content,
-      };
-
-      // Call update note service
-      final updatedNote = await _noteService.updateNote(widget.note.$id, updateData);
-
-      // Reset form
-      _resetForm();
-
-      // Notify parent component and close modal
-      widget.onNoteUpdated(updatedNote);
-      Navigator.pop(context);
-
+      final updated = await _service.updateNote(widget.note.$id, {'title': _title.text.trim(), 'content': _content.text.trim()}, widget.userId);
+      widget.onUpdated(updated);
+      if (context.mounted) Navigator.pop(context);
     } catch (e) {
-      print('Error updating note: $e');
-      setState(() {
-        _error = 'Failed to update note. Please try again.';
-      });
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Update failed')));
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() { _loading = false; });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      elevation: 0,
-      backgroundColor: Colors.transparent,
-      child: contentBox(context),
-    );
-  }
-
-  Widget contentBox(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        shape: BoxShape.rectangle,
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'Edit Note',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-
-          // Show error message if there is one
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                _error!,
-                style: const TextStyle(color: Colors.red),
-                textAlign: TextAlign.center,
-              ),
-            ),
-
-          // Title input field
-          TextField(
-            controller: _titleController,
-            decoration: const InputDecoration(
-              hintText: 'Title',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 15),
-
-          // Content input field
-          TextField(
-            controller: _contentController,
-            decoration: const InputDecoration(
-              hintText: 'Content',
-              border: OutlineInputBorder(),
-            ),
-            maxLines: 5,
-          ),
-          const SizedBox(height: 20),
-
-          // Buttons row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Cancel button
-              TextButton(
-                onPressed: _isLoading ? null : () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-
-              // Save button
-              ElevatedButton(
-                onPressed: _isLoading ? null : _handleSave,
-                child: Text(_isLoading ? 'Saving...' : 'Save Changes'),
-              ),
-            ],
-          ),
-        ],
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Edit Note', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title')),
+          const SizedBox(height: 8),
+          TextField(controller: _content, decoration: const InputDecoration(labelText: 'Content'), maxLines: 5),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextButton(onPressed: _loading ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+            ElevatedButton(onPressed: _loading ? null : _save, child: _loading ? const CircularProgressIndicator() : const Text('Save')),
+          ])
+        ]),
       ),
     );
   }

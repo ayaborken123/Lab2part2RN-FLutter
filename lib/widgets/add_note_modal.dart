@@ -1,153 +1,67 @@
 import 'package:flutter/material.dart';
+import 'package:appwrite/models.dart';
 import '../services/note_service.dart';
 
 class AddNoteModal extends StatefulWidget {
-  final Function(Map<String, dynamic>) onNoteAdded;
-
-  const AddNoteModal({
-    Key? key,
-    required this.onNoteAdded,
-  }) : super(key: key);
+  final Function(Document) onNoteAdded;
+  final String userId;
+  const AddNoteModal({super.key, required this.onNoteAdded, required this.userId});
 
   @override
-  _AddNoteModalState createState() => _AddNoteModalState();
+  State<AddNoteModal> createState() => _AddNoteModalState();
 }
 
 class _AddNoteModalState extends State<AddNoteModal> {
-  final _titleController = TextEditingController();
-  final _contentController = TextEditingController();
-  final _noteService = NoteService();
-  bool _isLoading = false;
+  final _title = TextEditingController();
+  final _content = TextEditingController();
+  final NoteService _service = NoteService();
+  bool _loading = false;
   String? _error;
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _contentController.dispose();
+    _title.dispose();
+    _content.dispose();
     super.dispose();
   }
 
-  void _resetForm() {
-    _titleController.clear();
-    _contentController.clear();
-    setState(() {
-      _error = null;
-    });
-  }
-
-  Future<void> _handleSave() async {
-    final title = _titleController.text.trim();
-    final content = _contentController.text.trim();
-
+  Future<void> _save() async {
+    final title = _title.text.trim();
+    final content = _content.text.trim();
     if (title.isEmpty || content.isEmpty) {
-      setState(() {
-        _error = 'Veuillez remplir tous les champs';
-      });
+      setState(() => _error = 'Please enter title and content.');
       return;
     }
-
+    setState(() { _loading = true; _error = null; });
     try {
-      setState(() {
-        _isLoading = true;
-        _error = null;
-      });
-
-      final noteData = {
-        'title': title,
-        'content': content,
-        'userId': 'user-demo',
-      };
-
-      final newNote = await _noteService.createNote(noteData);
-
-      _resetForm();
-
-      widget.onNoteAdded(newNote.data);
-      Navigator.pop(context);
+      final doc = await _service.createNote(data: {'title': title, 'content': content}, userId: widget.userId);
+      widget.onNoteAdded(doc);
+      if (context.mounted) Navigator.pop(context);
     } catch (e) {
-      print('Erreur: $e');
-      setState(() {
-        _error = 'Impossible de sauvegarder la note';
-      });
+      setState(() => _error = 'Failed to save note.');
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() { _loading = false; });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Nouvelle Note',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: Colors.red),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            TextField(
-              controller: _titleController,
-              decoration: const InputDecoration(
-                labelText: 'Titre',
-                border: OutlineInputBorder(),
-              ),
-              enabled: !_isLoading,
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _contentController,
-              decoration: const InputDecoration(
-                labelText: 'Contenu',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 5,
-              enabled: !_isLoading,
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: _isLoading ? null : () => Navigator.pop(context),
-                  child: const Text('Annuler'),
-                ),
-                const SizedBox(width: 12),
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _handleSave,
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Enregistrer'),
-                ),
-              ],
-            ),
-          ],
-        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Add Note', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          if (_error != null) Padding(padding: const EdgeInsets.only(top:8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
+          TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title')),
+          const SizedBox(height: 8),
+          TextField(controller: _content, decoration: const InputDecoration(labelText: 'Content'), maxLines: 5),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextButton(onPressed: _loading ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+            ElevatedButton(onPressed: _loading ? null : _save, child: _loading ? const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)) : const Text('Save')),
+          ])
+        ]),
       ),
     );
   }
